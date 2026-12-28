@@ -270,7 +270,7 @@ private fun SettingPageContent(
                 preference(
                     key = "music_release",
                     title = { Text("音乐版更新") },
-                    summary = { Text("当前版本 ${viewModel.versionName}，登录 GitHub 查看最新版本") },
+                    summary = { Text("当前版本 ${viewModel.versionName}，前往 GitHub 查看最新版本") },
                     onClick = { platformContext.openUrl(MUSIC_RELEASES_URL) },
                 )
             }
