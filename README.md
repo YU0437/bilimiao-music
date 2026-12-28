@@ -1,47 +1,28 @@
+<h1 align="center">bilimiao 音乐版</h1>
+
+<p align="center">把下载的 B 站视频整理成歌单，在 Android 手机上离线听歌。</p>
+
 <p align="center">
-<img width="100px" src="https://10miaomiao.cn/icons/bilimiao_new.png"/>
+  <a href="https://github.com/YU0437/bilimiao-music/releases/latest"><b>下载最新 APK</b></a>
+  · <a href="doc/音乐版.md">使用与迁移指南</a>
 </p>
 
-<div align="center">
+<p align="center">
+  <a href="img/music/home.png"><img src="img/music/home.png" width="31%" alt="音乐库，左右滑动封面切换歌单"></a>
+  <a href="img/music/player.png"><img src="img/music/player.png" width="31%" alt="播放器，可切换播放模式和设置定时暂停"></a>
+  <a href="img/music/rankings.png"><img src="img/music/rankings.png" width="31%" alt="收听排行榜，按播放次数或累计时长排序"></a>
+</p>
 
-# bilimiao 音乐版
+支持后台播放、断点续听和定时暂停。打开**排行榜**，看看哪首歌听得最多、哪首歌陪你最久。
 
-[下载音乐版最新 APK](https://github.com/YU0437/bilimiao-music/releases/latest) · [音乐版使用与发布](doc/音乐版.md)
+基于 [bilimiao](https://github.com/10miaomiao/bilimiao2) 开发，首页设计参考 [Folia](https://github.com/chthollyphile/folia-major)。音乐版可与原版同时安装。
 
-</div>
+<details>
+<summary>原版资料与开源致谢</summary>
 
-<div align="center">
+[原版下载](https://github.com/10miaomiao/bilimiao2/releases) · [原版更新日志](CHANGELOG.md) · [QQ 频道](https://pd.qq.com/s/hn9hmg)
 
-[更新日志](CHANGELOG.md)
-&bull;
-[QQ频道交流](https://pd.qq.com/s/hn9hmg)
-
-</div>
-
-### 关于本项目
-本分支以 [bilimiao](https://github.com/10miaomiao/bilimiao2) 为基础，首页参考 [Folia](https://github.com/chthollyphile/folia-major) 的封面卡片与导航，保留 B 站搜索和视频播放。Android 端可将本地下载按分 P 整理成歌单，直接听音频或单独导出。详见[音乐版使用与构建](doc/音乐版.md)。
-
-本项目已完成 Kotlin 多平台（KMP）改造，界面使用 Compose Multiplatform（Jetpack Compose）编写。
-
-### 下载及使用
-#### 音乐版更新
-
-在「设置 → 音乐版更新」打开 GitHub Releases，无需登录即可下载附件中的 `bilimiao-music-*.apk` 覆盖安装。音乐版保留独立包名、歌单和本机收听排行。原版安装包不能用来更新音乐版。
-
-#### 原版下载
-1. 从[10miaomiao.cn](https://10miaomiao.cn/project/1)下载
-2. 从[GithubRelease](https://github.com/10miaomiao/bilimiao2/releases)下载
-3. 从[GiteeRelease](https://gitee.com/10miaomiao/bilimiao2/releases)下载
-
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on-zh-hans.png"
-    alt="下载应用请到 F-Droid"
-    height="80">](https://f-droid.org/packages/com.a10miaomiao.bilimiao)
-
-#### 使用说明
-1. [手表使用说明](doc/手表使用说明.md)
-2. [音乐库、分组与后台播放](doc/音乐版.md)
-3. [列表屏蔽关键字及up主屏蔽](doc/列表屏蔽关键字及up主屏蔽.md)
-4. [区域限制-代理服务器设置](doc/区域限制-代理服务器设置.md)
+[手表使用说明](doc/手表使用说明.md) · [内容屏蔽](doc/列表屏蔽关键字及up主屏蔽.md) · [代理服务器设置](doc/区域限制-代理服务器设置.md)
 
 ### 感谢以下开源项目
 * [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
@@ -61,6 +42,8 @@
 * [svg-to-compose](https://github.com/DevSrSouza/svg-to-compose)
 
 
-### 关于我
+### 原作者
 * 个人网站 [10喵喵](https://10miaomiao.cn/)
 * B站 [10喵喵](https://space.bilibili.com/6789810/)
+
+</details>
