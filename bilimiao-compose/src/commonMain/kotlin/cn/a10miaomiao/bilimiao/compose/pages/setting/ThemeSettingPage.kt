@@ -74,6 +74,7 @@ private class ThemeSettingPageViewModel(
     val materialYouColor get() = getMaterialYouColor()
 
     private val defaultColorList = listOf<Pair<Long, String>>(
+        SettingConstants.DEFAULT_THEME_COLOR to "月光紫",
         0xFFFB7299 to "少女粉",
         0xFF2196F3 to "胖次蓝",
         0xFFFDD835 to "咸蛋黄",
@@ -94,7 +95,7 @@ private class ThemeSettingPageViewModel(
 
     val themeState = appStore.stateFlow.stateMap {
         it.theme ?: AppStore.ThemeSettingState(
-            color = 0xFFFB7299.toInt(),
+            color = SettingConstants.DEFAULT_THEME_COLOR.toInt(),
         )
     }
 

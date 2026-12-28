@@ -31,7 +31,6 @@ import cn.a10miaomiao.bilimiao.compose.common.diViewModel
 import cn.a10miaomiao.bilimiao.compose.common.download.DownloadManager
 import cn.a10miaomiao.bilimiao.compose.common.download.createLocalPlayerSource
 import cn.a10miaomiao.bilimiao.compose.common.download.entry.CurrentDownloadInfo
-import cn.a10miaomiao.bilimiao.compose.common.localContentInsets
 import cn.a10miaomiao.bilimiao.compose.common.mypage.PageConfig
 import cn.a10miaomiao.bilimiao.compose.common.navigation.PageNavigation
 import cn.a10miaomiao.bilimiao.compose.pages.bangumi.BangumiDetailPage
@@ -41,7 +40,11 @@ import coil3.compose.AsyncImage
 import com.a10miaomiao.bilimiao.comm.delegate.player.BasePlayerDelegate
 import com.a10miaomiao.bilimiao.comm.toast.GlobalToaster
 import com.a10miaomiao.bilimiao.comm.utils.UrlUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.painterResource
@@ -74,27 +77,18 @@ internal class DownloadDetailPageViewModel(
     val downloadItems = MutableStateFlow(emptyList<DownloadItemInfo>())
     val curDownload = MutableStateFlow<CurrentDownloadInfo?>(null)
 
-    fun loadDownloadDetail(
-        dirPath: String,
-    ) = viewModelScope.launch {
-        _loadDownloadDetail(dirPath)
-        if (downloadInfo.value == null) {
-            GlobalToaster.show("缓存文件错误")
-        }
+    suspend fun loadDownloadDetail(dirPath: String): Unit = coroutineScope {
         launch {
-            downloadManager.downloadListVersion.collect {
-                _loadDownloadDetail(dirPath)
+            downloadManager.downloadListVersion.collectLatest {
+                loadEntries(dirPath)
+                if (downloadInfo.value == null) GlobalToaster.show("未找到下载文件")
             }
         }
-        downloadManager.curDownload.collect {
-            curDownload.value = it
-        }
+        downloadManager.curDownload.collect { curDownload.value = it }
     }
 
-    private fun _loadDownloadDetail(
-        dirPath: String,
-    ) {
-        val list = downloadManager.readDownloadDirectory(dirPath)
+    private suspend fun loadEntries(dirPath: String) {
+        val list = withContext(Dispatchers.IO) { downloadManager.readDownloadDirectory(dirPath) }
         if (list.isEmpty()) {
             downloadInfo.value = null
             downloadItems.value = emptyList()
@@ -130,19 +124,23 @@ internal class DownloadDetailPageViewModel(
         downloadItems.value = items
     }
 
-    fun itemClick(item: DownloadItemInfo) {
-        if (item.is_completed) {
-            basePlayerDelegate.openPlayer(
+    fun itemClick(item: DownloadItemInfo) = viewModelScope.launch {
+        if (!item.is_completed) {
+            GlobalToaster.show("尚未下载完成，可点击右侧按钮继续下载")
+            return@launch
+        }
+        val source = withContext(Dispatchers.IO) {
+            runCatching {
                 createLocalPlayerSource(
                     entryDirPath = item.dir_path,
-                    id = item.id.toString(),
+                    id = item.cid.toString(),
                     title = item.title,
                     coverUrl = item.cover,
                 )
-            )
-        } else {
-            GlobalToaster.show("尚未下载完成，可点击右侧按钮继续下载")
+            }.getOrNull()
         }
+        if (source != null) basePlayerDelegate.openPlayer(source)
+        else GlobalToaster.show("无法读取视频文件")
     }
 
     fun startClick(item: DownloadItemInfo) {
@@ -170,10 +168,7 @@ internal class DownloadDetailPageViewModel(
         }
     }
 
-    fun deleteDownload(
-        item: DownloadItemInfo,
-        dirPath: String,
-    ) {
+    fun deleteDownload(item: DownloadItemInfo) {
         val info = downloadInfo.value ?: return
         val currentTask = curDownload.value
         if (currentTask != null && currentTask.id == item.cid && currentTask.parentId == info.id.toString()) {
@@ -181,8 +176,7 @@ internal class DownloadDetailPageViewModel(
         }
         downloadManager.deleteDownload(info.dir_path, item.dir_path)
         GlobalToaster.show("已删除：${info.title} - ${item.title}")
-        _loadDownloadDetail(dirPath)
-        if (downloadInfo.value == null) {
+        if (info.items.size == 1) {
             pageNavigation.popBackStack()
         }
     }
@@ -210,8 +204,6 @@ internal fun DownloadDetailPageContent(
         title = "下载详情"
     )
 
-    val windowInsets = localContentInsets()
-
     val downloadInfo by viewModel.downloadInfo.collectAsState()
     val downloadItems by viewModel.downloadItems.collectAsState()
     val curDownload by viewModel.curDownload.collectAsState()
@@ -236,7 +228,7 @@ internal fun DownloadDetailPageContent(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.deleteDownload(item, dirPath)
+                        viewModel.deleteDownload(item)
                         pendingDeleteItem = null
                     }
                 ) {
@@ -283,95 +275,89 @@ internal fun DownloadDetailPageContent(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = windowInsets.leftDp.dp, end = windowInsets.rightDp.dp)
-    ) {
-        item(key = "top_inset") {
-            Spacer(modifier = Modifier.height(windowInsets.topDp.dp))
-        }
-        downloadInfo?.let { info ->
-            item(key = "detail_header") {
-                DownloadDetailHeader(
-                    info = info,
-                    curDownload = curDownload,
-                    onOpenOriginClick = { viewModel.openOriginPage(info) },
-                    onStartOrPauseClick = {
-                        val activeTask = curDownload?.takeIf {
-                            it.parentId == info.id.toString() && it.status in 100 until 200
-                        }
-                        if (activeTask != null) {
-                            viewModel.pauseClick(activeTask.taskId)
-                        } else {
-                            viewModel.startNextPending()
-                        }
-                    },
-                    onDeleteAllClick = { showDeleteAllDialog = true },
-                )
-            }
-        }
-        if (downloadItems.isNotEmpty()) {
-            item(key = "section_bar") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = if (downloadInfo?.type == DownloadType.BANGUMI) {
-                            "分集列表 (${downloadItems.size})"
-                        } else {
-                            "分P列表 (${downloadItems.size})"
+    DownloadFrame("下载详情") { byPath, showMusic ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 10.dp)) {
+            downloadInfo?.let { info ->
+                item(key = "detail_header") {
+                    DownloadDetailHeader(
+                        info = info,
+                        curDownload = curDownload,
+                        onOpenOriginClick = { viewModel.openOriginPage(info) },
+                        onStartOrPauseClick = {
+                            val activeTask = curDownload?.takeIf {
+                                it.parentId == info.id.toString() && it.status in 100 until 200
+                            }
+                            if (activeTask != null) {
+                                viewModel.pauseClick(activeTask.taskId)
+                            } else {
+                                viewModel.startNextPending()
+                            }
                         },
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onDeleteAllClick = { showDeleteAllDialog = true },
                     )
-                    Spacer(modifier = Modifier.weight(1f))
-                    if (downloadItems.size > 1) {
-                        TextButton(
-                            onClick = { isReverseOrder = !isReverseOrder },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SwapVert,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (isReverseOrder) "倒序" else "正序",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+                }
+            }
+            if (downloadItems.isNotEmpty()) {
+                item(key = "section_bar") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (downloadInfo?.type == DownloadType.BANGUMI) {
+                                "分集列表 (${downloadItems.size})"
+                            } else {
+                                "分P列表 (${downloadItems.size})"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        if (downloadItems.size > 1) {
+                            TextButton(
+                                onClick = { isReverseOrder = !isReverseOrder },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.SwapVert,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (isReverseOrder) "倒序" else "正序",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-        items(
-            items = displayItems,
-            key = { it.dir_path },
-        ) { item ->
-            DownloadDetailItem(
-                curDownload = curDownload,
-                item = item,
-                onClick = {
-                    viewModel.itemClick(item)
-                },
-                onStartClick = {
-                    viewModel.startClick(item)
-                },
-                onPauseClick = {
-                    viewModel.pauseClick(it)
-                },
-                onDeleteClick = {
-                    pendingDeleteItem = item
-                }
-            )
-        }
-        item(key = "bottom_inset") {
-            Spacer(modifier = Modifier.height(windowInsets.bottom))
+            items(
+                items = displayItems,
+                key = { it.dir_path },
+            ) { item ->
+                val track = byPath[item.dir_path]
+                DownloadDetailItem(
+                    onMusicClick = if (track == null) null else ({ showMusic(listOf(track)) }),
+                    curDownload = curDownload,
+                    item = item,
+                    onClick = {
+                        viewModel.itemClick(item)
+                    },
+                    onStartClick = {
+                        viewModel.startClick(item)
+                    },
+                    onPauseClick = {
+                        viewModel.pauseClick(it)
+                    },
+                    onDeleteClick = {
+                        pendingDeleteItem = item
+                    }
+                )
+            }
         }
     }
 }

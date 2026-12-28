@@ -4,8 +4,9 @@
 
 <div align="center">
 
-# bilimiao（哔哩喵~）
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/10miaomiao/bilimiao2)](https://github.com/10miaomiao/bilimiao2/releases)  ![GitHub All Releases](https://img.shields.io/github/downloads/10miaomiao/bilimiao2/total) ![GitHub stars](https://img.shields.io/github/stars/10miaomiao/bilimiao2?style=flat) ![GitHub forks](https://img.shields.io/github/forks/10miaomiao/bilimiao2)
+# bilimiao 音乐版
+
+[下载音乐版最新 APK](https://github.com/YU0437/bilimiao-music/releases/latest) · [音乐版使用与发布](doc/音乐版.md)
 
 </div>
 
@@ -18,12 +19,16 @@
 </div>
 
 ### 关于本项目
-bilimiao原为哔哩哔哩时光机，原始功能主要为查看各个分区在每个时间段的热门视频列表，具体用法详见 [bilimiao时光机使用方法](doc/时光机.md)，后经不断改进，功能不断完善，形成了一款安卓上的[哔哩哔哩](https://www.bilibili.com/)的第三方APP。
+本分支以 [bilimiao](https://github.com/10miaomiao/bilimiao2) 为基础，首页参考 [Folia](https://github.com/chthollyphile/folia-major) 的封面卡片与导航，保留 B 站搜索和视频播放。Android 端可将本地下载按分 P 整理成歌单，直接听音频或单独导出。详见[音乐版使用与构建](doc/音乐版.md)。
 
 本项目已完成 Kotlin 多平台（KMP）改造，界面使用 Compose Multiplatform（Jetpack Compose）编写。
 
 ### 下载及使用
-#### 下载
+#### 音乐版更新
+
+在「设置 → 音乐版更新」打开私有 GitHub Releases，用有仓库权限的账号登录，下载附件中的 `bilimiao-music-*.apk` 覆盖安装。音乐版保留独立包名、歌单和本机收听排行。原版安装包不能用来更新音乐版。
+
+#### 原版下载
 1. 从[10miaomiao.cn](https://10miaomiao.cn/project/1)下载
 2. 从[GithubRelease](https://github.com/10miaomiao/bilimiao2/releases)下载
 3. 从[GiteeRelease](https://gitee.com/10miaomiao/bilimiao2/releases)下载
@@ -34,7 +39,7 @@ bilimiao原为哔哩哔哩时光机，原始功能主要为查看各个分区在
 
 #### 使用说明
 1. [手表使用说明](doc/手表使用说明.md)
-2. [时光机](doc/时光机.md)
+2. [音乐库、分组与后台播放](doc/音乐版.md)
 3. [列表屏蔽关键字及up主屏蔽](doc/列表屏蔽关键字及up主屏蔽.md)
 4. [区域限制-代理服务器设置](doc/区域限制-代理服务器设置.md)
 

@@ -8,8 +8,11 @@ import cn.a10miaomiao.bilimiao.download.DownloadService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -25,20 +28,28 @@ class DownloadManagerAndroid(
         get() = DownloadService.instance
 
     init {
-        // 确保服务已启动
-        DownloadService.startService(context)
-        // 桥接状态流
+        ensureConnected()
+        // 服务重建时切换订阅。后台停止服务不会触发轮询或清空已经加载的音乐库。
         scope.launch {
-            while (true) {
-                val svc = service
-                if (svc != null) {
-                    launch { svc.downloadListVersion.collect { _downloadListVersion.value = it } }
-                    launch { svc.curDownload.collect { raw -> _curDownload.value = raw?.toCommon() } }
-                    break
+            DownloadService.instances.collectLatest { svc ->
+                if (svc == null) {
+                    _curDownload.value = null
+                    return@collectLatest
                 }
-                kotlinx.coroutines.delay(100)
+                coroutineScope {
+                    launch {
+                        svc.downloadListVersion.collect { version ->
+                            if (version > 0) _downloadListVersion.update { it + 1 }
+                        }
+                    }
+                    svc.curDownload.collect { raw -> _curDownload.value = raw?.toCommon() }
+                }
             }
         }
+    }
+
+    fun ensureConnected() {
+        if (service == null) DownloadService.startService(context)
     }
 
     override val downloadListVersion: StateFlow<Int> get() = _downloadListVersion

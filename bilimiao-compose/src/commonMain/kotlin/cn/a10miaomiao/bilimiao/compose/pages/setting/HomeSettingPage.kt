@@ -47,7 +47,7 @@ private class HomeSettingPageViewModel(
 ) : ViewModel(), DIAware {
 
     val entryViews = mapOf(
-        SettingConstants.HOME_ENTRY_VIEW_DEFAULT to "默认",
+        SettingConstants.HOME_ENTRY_VIEW_DEFAULT to "音乐库",
         SettingConstants.HOME_ENTRY_VIEW_RECOMMEND to "推荐",
         SettingConstants.HOME_ENTRY_VIEW_POPULAR to "热门",
     )

@@ -64,7 +64,6 @@ import com.a10miaomiao.bilimiao.comm.store.MessageStore
 import com.a10miaomiao.bilimiao.comm.store.PlayListStore
 import com.a10miaomiao.bilimiao.comm.store.PlayerStore
 import com.a10miaomiao.bilimiao.comm.store.SettingsProvider
-import com.a10miaomiao.bilimiao.comm.store.TimeSettingStore
 import com.a10miaomiao.bilimiao.comm.store.UserLibraryStore
 import com.a10miaomiao.bilimiao.comm.store.UserStateProvider
 import com.a10miaomiao.bilimiao.comm.store.UserStore
@@ -111,7 +110,6 @@ fun main() {
         bindSingleton<UserStateProvider> { instance<UserStore>() }
         bindSingleton { UserLibraryStore(di) }
         bindSingleton { MessageStore(di) }
-        bindSingleton { TimeSettingStore(di) }
         bindSingleton { FilterStore(di) }
         bindSingleton { RegionStore(di) }
     }
@@ -132,7 +130,6 @@ fun main() {
         val userStore: UserStore by instance()
         val userLibraryStore: UserLibraryStore by instance()
         val messageStore: MessageStore by instance()
-        val timeSettingStore: TimeSettingStore by instance()
         val filterStore: FilterStore by instance()
         val regionStore: RegionStore by instance()
     }
@@ -141,7 +138,6 @@ fun main() {
     storeHolder.userStore.init()
     storeHolder.userLibraryStore.init()
     storeHolder.messageStore.init()
-    storeHolder.timeSettingStore.init()
     storeHolder.filterStore.init()
     storeHolder.regionStore.init()
 

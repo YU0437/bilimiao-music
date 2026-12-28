@@ -46,7 +46,12 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import cn.a10miaomiao.bilimiao.compose.base.BottomSheetState
 import cn.a10miaomiao.bilimiao.compose.base.ComposePage
+import cn.a10miaomiao.bilimiao.compose.pages.download.DownloadDetailPage
+import cn.a10miaomiao.bilimiao.compose.pages.download.DownloadListPage
 import cn.a10miaomiao.bilimiao.compose.pages.home.HomePage
+import cn.a10miaomiao.bilimiao.compose.pages.music.MusicLibraryPage
+import cn.a10miaomiao.bilimiao.compose.pages.music.MusicPlayerPage
+import cn.a10miaomiao.bilimiao.compose.pages.search.SearchResultPage
 import cn.a10miaomiao.bilimiao.compose.pages.dynamic.DynamicPage
 import cn.a10miaomiao.bilimiao.compose.platform.LocalPlatformContext
 import cn.a10miaomiao.bilimiao.compose.platform.PlatformContext
@@ -87,6 +92,10 @@ import org.kodein.di.bindSingleton
 import org.kodein.di.compose.rememberInstance
 import org.kodein.di.compose.subDI
 import org.kodein.di.compose.withDI
+
+internal val LocalStartViewState = androidx.compose.runtime.staticCompositionLocalOf<StartViewState> {
+    error("缺少启动页状态")
+}
 
 class MainComposeNavigator(
     internal val launchUrl: (String) -> Unit,
@@ -366,6 +375,7 @@ fun MainComposeHost(
     }
 
     CompositionLocalProvider(
+        LocalStartViewState provides startViewState,
         LocalPlatformContext provides platformContext,
         LocalPageConfigState provides pageConfigState,
         LocalPageNavigation provides pageNavigation,
@@ -389,11 +399,14 @@ fun MainComposeHost(
                     ComposeScaffold(
                         startViewState = startViewState,
                         playerContent = playerContent,
-                        appBarState = appBarState,
+                        appBarState = when (bottomBar.current.lastOrNull()) {
+                            HomePage, is MusicLibraryPage, MusicPlayerPage,
+                            is DownloadListPage, is DownloadDetailPage, is SearchResultPage -> null
+                            else -> appBarState
+                        },
                         allowDrawerOpenGesture = allowDrawerOpenGesture,
                         drawerContent = {
                             StartViewContent(
-                                startTopHeight = startViewState.touchStart.dp,
                                 openSearch = {
                                     startViewState.closeDrawer()
                                     startViewState.openSearchDialog("", 0, true)

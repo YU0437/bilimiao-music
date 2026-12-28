@@ -51,7 +51,6 @@ import com.a10miaomiao.bilimiao.comm.store.MessageStore
 import com.a10miaomiao.bilimiao.comm.store.PlayListStore
 import com.a10miaomiao.bilimiao.comm.store.PlayerStore
 import com.a10miaomiao.bilimiao.comm.store.SettingsProvider
-import com.a10miaomiao.bilimiao.comm.store.TimeSettingStore
 import com.a10miaomiao.bilimiao.comm.store.UserLibraryStore
 import com.a10miaomiao.bilimiao.comm.store.UserStateProvider
 import com.a10miaomiao.bilimiao.comm.store.UserStore
@@ -115,7 +114,6 @@ private object BilimiaoIosBootstrap {
             bindSingleton<UserStateProvider> { instance<UserStore>() }
             bindSingleton { UserLibraryStore(di) }
             bindSingleton { MessageStore(di) }
-            bindSingleton { TimeSettingStore(di) }
             bindSingleton { FilterStore(di) }
             bindSingleton { RegionStore(di) }
         }
@@ -128,7 +126,6 @@ private object BilimiaoIosBootstrap {
             val userStore: UserStore by instance()
             val userLibraryStore: UserLibraryStore by instance()
             val messageStore: MessageStore by instance()
-            val timeSettingStore: TimeSettingStore by instance()
             val filterStore: FilterStore by instance()
             val regionStore: RegionStore by instance()
         }
@@ -143,7 +140,6 @@ private object BilimiaoIosBootstrap {
             holder.userStore.init()
             holder.userLibraryStore.init()
             holder.messageStore.init()
-            holder.timeSettingStore.init()
             holder.filterStore.init()
             holder.regionStore.init()
         }

@@ -27,7 +27,7 @@ fun BilimiaoActivityTheme(
     val themeColor = if (themeType == SettingConstants.THEME_TYPE_DYNAMIC_COLOR) {
         getMaterialYouColor()
     } else {
-        (preferences.get<Long>(SettingPreferences.ThemeColor.name) ?: DEFAULT_THEME_COLOR).toInt()
+        (preferences.get<Long>(SettingPreferences.ThemeColor.name) ?: SettingConstants.DEFAULT_THEME_COLOR).toInt()
     }
     BilimiaoTheme(
         appState = AppStore.State(
@@ -40,5 +40,3 @@ fun BilimiaoActivityTheme(
         content = content,
     )
 }
-
-private const val DEFAULT_THEME_COLOR = 0xFFFB7299L

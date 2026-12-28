@@ -192,6 +192,7 @@ class PlayerDelegateImpl(
     }
 
     override fun openPlayer(source: BasePlayerSource) {
+        if (_mediampPlayer == null) createPlayer()
         _sourceState.update { it.copy(currentSource = source) }
         playerStore.setPlayerSource(source)
         onShowPlayerChanged?.invoke(true)
@@ -234,7 +235,8 @@ class PlayerDelegateImpl(
             subtitleRequestId++
         }
         player.stopPlayback()
-        coroutineScope.launch {
+        session.loadJob?.cancel()
+        session.loadJob = coroutineScope.launch {
             _playbackState.update {
                 it.copy(
                     status = PlaybackStatus.Loading,
@@ -402,6 +404,8 @@ class PlayerDelegateImpl(
 
                 // 开始进度跟踪（任务归 PlayerSession，界面重建不中断）
                 session.startProgressTracking(source)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: AreaLimitException) {
                 // 区域限制（对齐旧版 PlayerDelegate2.loadPlayerSource 的提示文案）
                 _playbackState.update {
@@ -757,6 +761,9 @@ class PlayerDelegateImpl(
     }
 
     override fun closePlayer() {
+        session.loadJob?.cancel()
+        session.loadJob = null
+        session.pausedByBackground = false
         progressJob?.cancel()
         playbackStateJob?.cancel()
         // 取消字幕加载任务并使其失效，防止完成后把字幕内容写回
@@ -793,6 +800,16 @@ class PlayerDelegateImpl(
         playerStore.clearPlayerInfo()
         fullscreenController.smallScreen()
         onShowPlayerChanged?.invoke(false)
+    }
+
+    /** 音乐接手系统媒体会话并移除视频界面后，释放空闲的视频后端。 */
+    fun releaseIdlePlayer() {
+        if (isOpened()) return
+        val idle = _mediampPlayer ?: return
+        playbackStateJob?.cancel()
+        progressJob?.cancel()
+        session.mediampPlayer = null
+        idle.close()
     }
 
     override fun currentPosition(): Long = _currentPosition.value

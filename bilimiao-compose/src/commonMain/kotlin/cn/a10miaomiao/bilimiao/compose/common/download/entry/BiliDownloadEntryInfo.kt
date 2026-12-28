@@ -53,6 +53,13 @@ data class BiliDownloadEntryInfo(
     val videoDirName: String
         get() = type_tag ?: video_quality.toString()
 
+    /** 旧版单文件有时把毫秒再乘了一次 1000。只在索引能够证实时校正，不改写原文件。 */
+    fun singleFileDurationMs(segmentMs: Long?): Long {
+        val stored = total_time_milli.coerceAtLeast(0)
+        if (segmentMs == null || segmentMs <= 0) return stored
+        return if (stored == 0L || stored % 1000 == 0L && stored / 1000 == segmentMs) segmentMs else stored
+    }
+
     @Serializable
     data class PageInfo(
         val cid: Long,

@@ -94,8 +94,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val DrawerMaxWidth = 400
-private const val DrawerScrimMaxAlpha = 0.4f
+private const val DrawerMaxWidth = 372
+private const val DrawerScrimMaxAlpha = 0.48f
 private const val DrawerSettleDurationMillis = 250
 private const val DrawerVelocityThresholdFraction = 0.1f
 
@@ -573,7 +573,7 @@ fun ComposeScaffold(
         }
         val leftEdgeWidthPx = with(density) { 40.dp.toPx() }
         val appBarGestureRect = layoutResult.appBarHorizontalBounds ?: layoutResult.appBarVerticalBounds
-        val drawerWidth = if (maxWidth > DrawerMaxWidth.dp) DrawerMaxWidth.dp else maxWidth
+        val drawerWidth = (maxWidth * .87f).coerceAtMost(DrawerMaxWidth.dp)
         val scrimAlpha = drawerController.openFraction * DrawerScrimMaxAlpha
         val contentOffsetY = remember { Animatable(0f) }
 
@@ -862,7 +862,8 @@ fun ComposeScaffold(
                     }
                     .then(drawerGestureModifier)
             ) {
-                drawerContent()
+                // 保留外层尺寸用于手势锚点，收起后释放头像、列表与进度订阅。
+                if (drawerController.isOpen) drawerContent()
             }
         }
     }

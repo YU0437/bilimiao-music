@@ -33,8 +33,7 @@ class MiaoHttp(var url: String? = null) {
         val targetUrl = requireNotNull(url) { "MiaoHttp url must not be null" }
         miaoLogger().d(
             "method" to method,
-            "url" to targetUrl,
-            "formBody" to formBody,
+            "url" to targetUrl.substringBefore('?'),
         )
         return client.request(targetUrl) {
             this.method = when (this@MiaoHttp.method.uppercase()) {

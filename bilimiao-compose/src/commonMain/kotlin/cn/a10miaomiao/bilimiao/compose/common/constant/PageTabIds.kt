@@ -2,7 +2,7 @@ package cn.a10miaomiao.bilimiao.compose.common.constant
 
 object PageTabIds {
 
-    const val HomeTimeMachine = "home.time-machine"
+    const val HomeMusic = "home.music"
     const val HomeRecommend = "home.recommend"
     const val HomePopular = "home.popular"
 

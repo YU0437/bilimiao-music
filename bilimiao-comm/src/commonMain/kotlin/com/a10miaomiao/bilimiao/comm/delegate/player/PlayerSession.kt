@@ -211,6 +211,9 @@ class PlayerSession {
     /** 进度跟踪任务（长期存活，见 [startProgressTracking]） */
     var progressJob: Job? = null
 
+    /** 关闭或切换来源时一并取消，避免旧异步请求在切入音乐后突然开始播放视频。 */
+    var loadJob: Job? = null
+
     /** 播放器状态订阅任务（长期存活，见 [observePlaybackState]） */
     var playbackStateJob: Job? = null
 

@@ -27,6 +27,7 @@ class AppInfoAndroid(
     }
 
     override val appId: Int = 1
+    override val supportsUpstreamUpdates = !context.packageName.endsWith(".music")
 
     override val versionCode: Long = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         packageInfo.longVersionCode

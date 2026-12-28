@@ -2,14 +2,17 @@ package cn.a10miaomiao.bilimiao.compose.pages.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.a10miaomiao.bilimiao.comm.mypage.SearchConfigInfo
 import com.a10miaomiao.bilimiao.comm.network.BiliApiService
 import com.a10miaomiao.bilimiao.comm.network.MiaoHttp.Companion.string
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -22,26 +25,27 @@ class SearchInputViewModel(
 ) : ViewModel(), DIAware {
 
     val historyListFlow = MutableStateFlow(listOf<SuggestInfo>())
-    val historyList get() = historyListFlow
     val suggestListFlow = MutableStateFlow(listOf<SuggestInfo>())
-    val suggestList get() = suggestListFlow.value
-
-    var config: SearchConfigInfo? = null
-    var searchMode = 0 // 0为全站搜索，1为页面自身搜索
-
-    private val searchHistoryManager = createSearchHistoryManager()
+    private val historyLock = Mutex()
+    private val searchHistoryManager by lazy { createSearchHistoryManager() }
 
     init {
-        updateHistoryList()
+        updateHistory {}
     }
 
-    private fun updateHistoryList() {
-        historyListFlow.value = runBlocking { searchHistoryManager.queryAllHistory() }.map {
-            SuggestInfo(
-                text = it,
-                type = SuggestType.HISTORY,
-                value = it,
-            )
+    // 串行提交，避免快速连续搜索时旧的查询结果覆盖新历史。
+    private fun updateHistory(change: suspend SearchHistoryManager.() -> Unit) = viewModelScope.launch {
+        historyLock.withLock {
+            try {
+                historyListFlow.value = withContext(Dispatchers.IO) {
+                    searchHistoryManager.change()
+                    searchHistoryManager.queryAllHistory().map { SuggestInfo(it, SuggestType.HISTORY, it) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 本地存储异常时仍可直接搜索。
+            }
         }
     }
 
@@ -66,61 +70,45 @@ class SearchInputViewModel(
         }
     }
 
-    fun loadSuggestData(keyword: String, currentText: String) =
-        viewModelScope.launch(Dispatchers.IO) {
-            if (keyword.isEmpty()) {
-                return@launch
+    /** 调用方的 LaunchedEffect 随输入取消，旧请求无法把已过期的联想写到新结果中。 */
+    suspend fun loadSuggestData(keyword: String) {
+        val query = keyword.trim()
+        val local = if (query.isBlank()) emptyList() else getInitSuggestData(query)
+        suggestListFlow.value = local
+        if (query.isBlank()) return
+        delay(180)
+        try {
+            val remote = withContext(Dispatchers.IO) {
+                val json = BiliApiService.searchApi.suggestList(query).awaitCall().string()
+                Json.parseToJsonElement(json).jsonObject["result"]?.jsonObject?.get("tag")?.jsonArray
+                    ?.mapNotNull { element ->
+                        val value = element.jsonObject["value"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                        SuggestInfo(value, SuggestType.TEXT, value)
+                    }.orEmpty()
             }
-            suggestListFlow.value = getInitSuggestData(keyword)
-            try {
-                val res = BiliApiService.searchApi.suggestList(keyword).awaitCall()
-                val jsonStr = res.string()
-                val jsonObj = Json.parseToJsonElement(jsonStr).jsonObject
-                val jsonArray = jsonObj["result"]?.jsonObject?.get("tag")?.jsonArray
-                if (keyword == currentText && jsonArray != null) {
-                    suggestListFlow.value = getInitSuggestData(keyword).apply {
-                        for (element in jsonArray) {
-                            val value = element.jsonObject["value"]?.jsonPrimitive?.content ?: continue
-                            add(
-                                SuggestInfo(
-                                    text = value,
-                                    value = value,
-                                    type = SuggestType.TEXT
-                                )
-                            )
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+            suggestListFlow.value = (local + remote).distinctBy { it.text }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 离线时保留 AV、SS 号直达选项。
         }
-
-    fun addSearchHistory(text: String) {
-        runBlocking {
-            searchHistoryManager.deleteHistory(text)
-            searchHistoryManager.insertHistory(text)
-        }
-        updateHistoryList()
     }
 
-    fun deleteSearchHistory(text: String) {
-        runBlocking { searchHistoryManager.deleteHistory(text) }
-        updateHistoryList()
+    fun addSearchHistory(text: String) = updateHistory {
+        deleteHistory(text)
+        insertHistory(text)
     }
 
-    fun deleteAllSearchHistory() {
-        runBlocking { searchHistoryManager.deleteAllHistory() }
-        updateHistoryList()
-    }
+    fun deleteSearchHistory(text: String) = updateHistory { deleteHistory(text) }
 
-    fun isNumeric(s: String): Boolean {
+    fun deleteAllSearchHistory() = updateHistory { deleteAllHistory() }
+
+    private fun isNumeric(s: String): Boolean {
         return s.all { it.isDigit() }
     }
 
     enum class SuggestType {
         TEXT, // 普通文本
-        SEARCH, // 直接搜索
         AV, // 视频ID，AV号跳转
         SS, // 番剧ID，SS号跳转
         HISTORY, // 历史搜索

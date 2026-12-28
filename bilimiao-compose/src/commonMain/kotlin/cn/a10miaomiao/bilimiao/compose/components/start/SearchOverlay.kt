@@ -4,8 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,7 +30,7 @@ fun SearchOverlay(
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(durationMillis = 200)),
-        exit = fadeOut(animationSpec = tween(durationMillis = 250)),
+        exit = fadeOut(animationSpec = tween(durationMillis = 180)),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -47,18 +47,18 @@ fun SearchOverlay(
                 visible = visible,
                 modifier = Modifier.align(Alignment.TopStart),
                 enter = if (searchAnimation) {
-                    slideInHorizontally(
-                        initialOffsetX = { fullWidth -> -fullWidth },
+                    slideInVertically(
+                        initialOffsetY = { it / 13 },
                         animationSpec = tween(durationMillis = 200)
                     ) + fadeIn(animationSpec = tween(durationMillis = 200))
                 } else {
                     fadeIn(animationSpec = tween(0))
                 },
                 exit = if (searchAnimation) {
-                    slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> -fullWidth },
-                        animationSpec = tween(durationMillis = 250)
-                    ) + fadeOut(animationSpec = tween(durationMillis = 250))
+                    slideOutVertically(
+                        targetOffsetY = { it / 15 },
+                        animationSpec = tween(durationMillis = 180)
+                    ) + fadeOut(animationSpec = tween(durationMillis = 180))
                 } else {
                     fadeOut(animationSpec = tween(0))
                 },

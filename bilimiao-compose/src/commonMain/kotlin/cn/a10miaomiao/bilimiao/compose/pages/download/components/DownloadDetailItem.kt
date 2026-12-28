@@ -5,7 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
@@ -35,6 +36,7 @@ fun DownloadDetailItem(
     curDownload: CurrentDownloadInfo?,
     item: DownloadItemInfo,
     onClick: () -> Unit,
+    onMusicClick: (() -> Unit)? = null,
     onStartClick: () -> Unit,
     onPauseClick: (taskId: Long) -> Unit,
     onDeleteClick: () -> Unit,
@@ -74,11 +76,11 @@ fun DownloadDetailItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .padding(horizontal = 14.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(17.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(17.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = .66f),
     ) {
         Column {
             Row(
@@ -90,7 +92,7 @@ fun DownloadDetailItem(
                 Box(
                     modifier = Modifier
                         .size(width = 96.dp, height = 54.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(10.dp))
                 ) {
                     AsyncImage(
                         model = UrlUtil.autoHttps(item.cover) + "@672w_378h_1c_",
@@ -189,13 +191,21 @@ fun DownloadDetailItem(
                     }
                 }
 
+                if (onMusicClick != null) {
+                    IconButton(onClick = onMusicClick, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            Icons.Rounded.Headphones, "听歌与分组",
+                            modifier = Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
                 Box {
                     IconButton(
                         onClick = { expandedMoreMenu = true },
                         modifier = Modifier.size(36.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.MoreVert,
+                            imageVector = Icons.Rounded.MoreHoriz,
                             contentDescription = "更多操作",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

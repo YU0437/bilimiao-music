@@ -66,6 +66,14 @@ android {
                 signingConfig = it
             }
         }
+        // 音乐版沿用原版名称和图标，通过独立包名保留各自的数据。
+        create("music") {
+            initWith(buildTypes.getByName("release"))
+            applicationIdSuffix = ".music"
+            versionNameSuffix = "-music.$appVersionCode"
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.findByName("miao") ?: signingConfigs.getByName("debug")
+        }
         create("benchmark") {
             initWith(buildTypes.getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
@@ -143,6 +151,7 @@ dependencies {
     implementation(libs.activity.compose)
 
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.kodein.di)
 
     implementation(libs.materialkolor)

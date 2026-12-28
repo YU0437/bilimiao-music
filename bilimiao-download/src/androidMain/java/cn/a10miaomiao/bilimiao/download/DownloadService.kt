@@ -7,25 +7,24 @@ import android.os.IBinder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 
 class DownloadService : Service(), CoroutineScope {
     companion object {
         private const val TAG = "DownloadService"
-        private val channel = Channel<DownloadService>()
-        private var _instance: DownloadService? = null
-
-        val instance get() = _instance
+        private val current = MutableStateFlow<DownloadService?>(null)
+        val instances = current.asStateFlow()
+        val instance get() = current.value
 
         suspend fun getService(context: Context): DownloadService {
-            _instance?.let { return it }
+            instance?.let { return it }
             startService(context)
-            return channel.receive().also {
-                _instance = it
-            }
+            return instances.filterNotNull().first()
         }
 
         fun startService(context: Context) {
@@ -67,18 +66,14 @@ class DownloadService : Service(), CoroutineScope {
     override fun onCreate() {
         super.onCreate()
         job = Job()
-        _instance = this
+        current.value = this
         _core.initialize()
-        // 在服务协程作用域中通知等待 getService 的调用者
-        launch {
-            channel.send(this@DownloadService)
-        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         job.cancel()
-        _instance = null
+        current.compareAndSet(this, null)
     }
 
     override fun onBind(p0: Intent?): IBinder? {

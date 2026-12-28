@@ -12,6 +12,8 @@ interface AppInfo {
     val versionName: String
     val versionCode: Long
     val appId: Int
+    // 独立安装的个人版本无法使用上游安装包更新。
+    val supportsUpstreamUpdates: Boolean get() = true
 
     @Composable
     fun AppIcon(modifier: Modifier = Modifier)

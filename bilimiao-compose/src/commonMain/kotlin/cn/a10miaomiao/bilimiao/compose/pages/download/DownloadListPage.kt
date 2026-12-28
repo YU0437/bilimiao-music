@@ -5,12 +5,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,14 +18,15 @@ import cn.a10miaomiao.bilimiao.compose.common.diViewModel
 import cn.a10miaomiao.bilimiao.compose.common.download.DownloadManager
 import cn.a10miaomiao.bilimiao.compose.common.download.entry.BiliDownloadEntryAndPathInfo
 import cn.a10miaomiao.bilimiao.compose.common.download.entry.CurrentDownloadInfo
-import cn.a10miaomiao.bilimiao.compose.common.localContentInsets
+import cn.a10miaomiao.bilimiao.compose.common.localPageNavigation
 import cn.a10miaomiao.bilimiao.compose.common.mypage.PageConfig
-import cn.a10miaomiao.bilimiao.compose.common.mypage.PageListener
 import cn.a10miaomiao.bilimiao.compose.common.navigation.PageNavigation
 import cn.a10miaomiao.bilimiao.compose.pages.bangumi.BangumiDetailPage
 import cn.a10miaomiao.bilimiao.compose.pages.download.components.DownloadListItem
+import cn.a10miaomiao.bilimiao.compose.pages.music.LocalMusicHost
+import cn.a10miaomiao.bilimiao.compose.pages.music.MusicMigrationPage
+import cn.a10miaomiao.bilimiao.compose.pages.music.MusicTabs
 import cn.a10miaomiao.bilimiao.compose.pages.video.VideoDetailPage
-import com.a10miaomiao.bilimiao.comm.mypage.myMenu
 import com.a10miaomiao.bilimiao.comm.toast.GlobalToaster
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -64,7 +64,8 @@ internal class DownloadListPageViewModel(
     var downloadListVersion = 0
     val downloadList = MutableStateFlow(emptyList<BiliDownloadEntryAndPathInfo>())
     val curDownload = MutableStateFlow<CurrentDownloadInfo?>(null)
-    var downloadPath = ""
+    var downloadPath by mutableStateOf("")
+        private set
 
     init {
         loadDownloadList()
@@ -77,6 +78,7 @@ internal class DownloadListPageViewModel(
             downloadManager.downloadListVersion.collect {
                 if (it != downloadListVersion) {
                     downloadListVersion = it
+                    downloadPath = downloadManager.getDownloadPath()
                     downloadList.value = downloadManager.downloadList
                 }
             }
@@ -182,26 +184,14 @@ internal class DownloadListPageViewModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DownloadListPageContent(
     viewModel: DownloadListPageViewModel
 ) {
-    val pageConfigId = PageConfig(
-        title = "下载列表",
-        menu = remember {
-            myMenu {
-                myItem {
-                    key = 0
-                    iconVector = Icons.Default.Lightbulb
-                    title = "提示"
-                }
-            }
-        }
-    )
-    val windowInsets = localContentInsets()
-
-    var status by remember { mutableStateOf(0) }
+    PageConfig(title = "下载列表")
+    val nav = localPageNavigation()
+    val canMigrate = LocalMusicHost.current?.migration != null
+    var status by rememberSaveable { mutableStateOf(0) }
     val downloadList by viewModel.downloadList.collectAsState()
     val curDownload by viewModel.curDownload.collectAsState()
     val groupedList = remember(downloadList) {
@@ -218,15 +208,6 @@ internal fun DownloadListPageContent(
 
     var showHelpDialog by remember { mutableStateOf(false) }
     var pendingDeleteGroup by remember { mutableStateOf<DownloadInfo?>(null) }
-
-    PageListener(
-        pageConfigId,
-        onMenuItemClick = { menuItem ->
-            when (menuItem.key) {
-                0 -> showHelpDialog = true
-            }
-        }
-    )
 
     if (showHelpDialog) {
         val downloadPath = viewModel.downloadPath
@@ -298,101 +279,72 @@ internal fun DownloadListPageContent(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = windowInsets.leftDp.dp, end = windowInsets.rightDp.dp)
-    ) {
-        item(key = "top_inset") {
-            Spacer(modifier = Modifier.height(windowInsets.topDp.dp))
-        }
-        item(key = "filter_bar") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = status == 0,
-                    onClick = { status = 0 },
-                    label = { Text(text = "全部 (${groupedList.size})") }
-                )
-                FilterChip(
-                    selected = status == 1,
-                    onClick = { status = 1 },
-                    label = { Text(text = "下载中 ($downloadingCount)") }
-                )
-                FilterChip(
-                    selected = status == 2,
-                    onClick = { status = 2 },
-                    label = { Text(text = "已完成 ($completedCount)") }
-                )
-                if (totalSizeText.isNotBlank()) {
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = totalSizeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+    DownloadFrame("下载列表", totalSizeText, help = { showHelpDialog = true }) { byPath, showMusic ->
+        MusicTabs(
+            listOf("全部 ${groupedList.size}", "下载中 $downloadingCount", "已完成 $completedCount"),
+            status, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        ) { status = it }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 8.dp),
+        ) {
+            if (list.isEmpty()) {
+                item(key = "empty_state") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 80.dp, horizontal = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                            )
+                            Text(
+                                text = when (status) {
+                                    1 -> "没有正在下载的任务"
+                                    2 -> "没有已完成的缓存"
+                                    else -> "暂无下载任务"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                            if (canMigrate && groupedList.isEmpty() && status == 0) {
+                                TextButton(onClick = { nav.navigate(MusicMigrationPage) }) {
+                                    Text("从原版迁移")
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(
+                    items = list,
+                    key = { "${it.type.name}_${it.id}_${it.dir_path}" },
+                ) { item ->
+                    val tracks = remember(item, byPath) { item.items.mapNotNull { byPath[it.dir_path] } }
+                    DownloadListItem(
+                        onMusicClick = if (tracks.isEmpty()) null else ({ showMusic(tracks) }),
+                        curDownload = curDownload,
+                        item = item,
+                        onClick = {
+                            viewModel.toDetailPage(item)
+                        },
+                        onOpenOriginClick = {
+                            viewModel.openOriginPage(item)
+                        },
+                        onDeleteClick = {
+                            pendingDeleteGroup = item
+                        },
                     )
                 }
             }
-        }
-        if (list.isEmpty()) {
-            item(key = "empty_state") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 80.dp, horizontal = 24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                        )
-                        Text(
-                            text = when (status) {
-                                1 -> "没有正在下载的任务"
-                                2 -> "没有已完成的缓存"
-                                else -> "暂无下载任务"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline,
-                        )
-                    }
-                }
-            }
-        } else {
-            items(
-                items = list,
-                key = { "${it.type.name}_${it.id}_${it.dir_path}" },
-            ) { item ->
-                DownloadListItem(
-                    curDownload = curDownload,
-                    item = item,
-                    onClick = {
-                        viewModel.toDetailPage(item)
-                    },
-                    onOpenOriginClick = {
-                        viewModel.openOriginPage(item)
-                    },
-                    onDeleteClick = {
-                        pendingDeleteGroup = item
-                    },
-                )
-            }
-        }
-        item(key = "bottom_inset") {
-            Spacer(modifier = Modifier.height(windowInsets.bottom))
         }
     }
 }

@@ -8,6 +8,7 @@ import com.a10miaomiao.bilimiao.comm.delegate.player.entity.PlayerSourceIds
 import com.a10miaomiao.bilimiao.comm.delegate.player.entity.PlayerSourceInfo
 import com.a10miaomiao.bilimiao.comm.delegate.player.entity.SubtitleSourceInfo
 import com.a10miaomiao.bilimiao.comm.miao.MiaoJson
+import kotlinx.serialization.json.jsonObject
 
 open class LocalPlayerSource(
     val entryDirPath: String,
@@ -36,7 +37,9 @@ open class LocalPlayerSource(
             it.duration = duration
         }
 
-        val videoDirPath = "$entryDirPath/${entry.type_tag}"
+        val tag = entry.videoDirName
+        if (tag.isBlank() || tag == "." || tag == ".." || '/' in tag || '\\' in tag) return emptyPlayerSourceInfo
+        val videoDirPath = "$entryDirPath/$tag"
         if (!localDirExists(videoDirPath)) {
             return emptyPlayerSourceInfo
         }
@@ -44,9 +47,12 @@ open class LocalPlayerSource(
         if (!localFileExists(videoIndexJsonPath)) {
             return emptyPlayerSourceInfo
         }
-        val videoIndexJson = localReadText(videoIndexJsonPath)
-        if (entry.media_type == 1) {
-            val mediaInfo = MiaoJson.fromJson<BiliDownloadMediaFileInfo.Type1>(videoIndexJson)
+        val index = MiaoJson.kotlinJson.parseToJsonElement(localReadText(videoIndexJsonPath)).jsonObject
+        if ("segment_list" in index) {
+            val mediaInfo = MiaoJson.kotlinJson.decodeFromJsonElement(
+                BiliDownloadMediaFileInfo.Type1.serializer(), index,
+            )
+            if ('/' in mediaInfo.format || '\\' in mediaInfo.format) return emptyPlayerSourceInfo
             val videoFilePath = "$videoDirPath/0.${mediaInfo.format}"
             if (localFileExists(videoFilePath)) {
                 val url = localPathToFileUri(videoFilePath)
@@ -54,14 +60,17 @@ open class LocalPlayerSource(
                     it.url = url
                     it.quality = 0
                     it.acceptList = acceptList
-                    it.duration = duration
+                    it.duration = entry.singleFileDurationMs(mediaInfo.segment_list.singleOrNull()?.duration)
                 }
             } else {
                 return emptyPlayerSourceInfo
             }
         } else {
-            val mediaInfo = MiaoJson.fromJson<BiliDownloadMediaFileInfo.Type2>(videoIndexJson)
+            val mediaInfo = MiaoJson.kotlinJson.decodeFromJsonElement(
+                BiliDownloadMediaFileInfo.Type2.serializer(), index,
+            )
             val videoFilePath = "$videoDirPath/video.m4s"
+            if (mediaInfo.video.isEmpty() || !localFileExists(videoFilePath)) return emptyPlayerSourceInfo
             val audioFilePath = "$videoDirPath/audio.m4s"
             val url = localPathToFileUri(videoFilePath)
             if (localFileExists(audioFilePath)) {

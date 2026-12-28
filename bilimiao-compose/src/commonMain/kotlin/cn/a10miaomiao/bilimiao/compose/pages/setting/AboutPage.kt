@@ -109,7 +109,7 @@ private class AboutPageViewModel(
         viewModelScope.launch {
             runCatching {
                 getGithubContributors()
-                checkUpdate()
+                if (appInfo.supportsUpstreamUpdates) checkUpdate()
             }.onFailure {
 
             }
@@ -212,6 +212,7 @@ private class AboutPageViewModel(
     )
 }
 
+internal const val MUSIC_RELEASES_URL = "https://github.com/YU0437/bilimiao-music/releases/latest"
 private const val MY_WEBSITE_URL = "https://10miaomiao.cn"
 private const val GITHUB_PROJECT_URL = "https://github.com/10miaomiao/bilimiao2"
 private const val GITEE_PROJECT_URL = "https://gitee.com/10miaomiao/bilimiao2"
@@ -278,10 +279,14 @@ private fun AboutPageContent(
                 val versionState = viewModel.versionState.collectAsState().value
                 when (versionState) {
                     AppVersionState.None -> {
-                        TextButton(
-                            onClick = viewModel::checkUpdate,
-                        ) {
-                            Text(text = "检测更新")
+                        if (viewModel.appInfo.supportsUpstreamUpdates) {
+                            TextButton(onClick = viewModel::checkUpdate) {
+                                Text(text = "检测更新")
+                            }
+                        } else {
+                            TextButton(onClick = { platformContext.openUrl(MUSIC_RELEASES_URL) }) {
+                                Text(text = "在 GitHub 查看音乐版更新")
+                            }
                         }
                     }
                     AppVersionState.Checking -> {

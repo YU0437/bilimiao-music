@@ -16,11 +16,9 @@ import cn.a10miaomiao.bilimiao.compose.pages.mine.MyBangumiPage
 import cn.a10miaomiao.bilimiao.compose.pages.mine.MyFollowPage
 import cn.a10miaomiao.bilimiao.compose.pages.mine.WatchLaterPage
 import cn.a10miaomiao.bilimiao.compose.pages.rank.RankPage
-import cn.a10miaomiao.bilimiao.compose.pages.search.SearchResultPage
 import cn.a10miaomiao.bilimiao.compose.pages.setting.SettingPage
 import cn.a10miaomiao.bilimiao.compose.pages.user.UserFavouritePage
 import cn.a10miaomiao.bilimiao.compose.pages.user.UserSpacePage
-import cn.a10miaomiao.bilimiao.compose.pages.video.VideoDetailPage
 import cn.a10miaomiao.bilimiao.compose.pages.web.WebPage
 import cn.a10miaomiao.bilimiao.compose.pages.auth.H5LoginPage
 import cn.a10miaomiao.bilimiao.compose.pages.auth.TelVerifyPage
@@ -40,15 +38,7 @@ object BilimiaoDeepLinks {
      * 所有声明式深链接 matcher。顺序不重要，首个匹配生效。
      */
     val matchers: List<DeepLinkMatcher<NavKey, *>> = listOf(
-        // 视频
-        UriDeepLinkMatcher(
-            uriPattern = DeepLinkUri("bilimiao://video/{id}"),
-            serializer = serializer<VideoDetailPage>(),
-        ),
-        UriDeepLinkMatcher(
-            uriPattern = DeepLinkUri("bilibili://video/{id}"),
-            serializer = serializer<VideoDetailPage>(),
-        ),
+        // 视频和搜索在 BilibiliNavigation.resolveUri 中兼容带尾斜杠的分享链接。
         // 用户
         UriDeepLinkMatcher(
             uriPattern = DeepLinkUri("bilimiao://user/{id}"),
@@ -122,11 +112,6 @@ object BilimiaoDeepLinks {
         UriDeepLinkMatcher(
             uriPattern = DeepLinkUri("bilimiao://lyric"),
             serializer = serializer<LyricPage>(),
-        ),
-        // 搜索（query 参数）
-        UriDeepLinkMatcher(
-            uriPattern = DeepLinkUri("bilibili://search?keyword={keyword}"),
-            serializer = serializer<SearchResultPage>(),
         ),
         // H5 登录
         UriDeepLinkMatcher(

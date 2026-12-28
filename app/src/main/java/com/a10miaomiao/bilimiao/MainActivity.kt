@@ -25,9 +25,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -35,9 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import cn.a10miaomiao.bilimiao.compose.MainActivityComposeHost
@@ -55,6 +58,8 @@ import com.a10miaomiao.bilimiao.comm.BiliGeetestUtilImpl
 import com.a10miaomiao.bilimiao.comm.BilimiaoStatService
 import com.a10miaomiao.bilimiao.comm.datastore.SettingConstants
 import com.a10miaomiao.bilimiao.comm.datastore.SettingPreferences
+import com.a10miaomiao.bilimiao.comm.datastore.editPreferences
+import com.a10miaomiao.bilimiao.comm.datastore.mapPreferences
 import com.a10miaomiao.bilimiao.comm.delegate.player.BasePlayerDelegate
 import com.a10miaomiao.bilimiao.comm.delegate.player.PlayerDelegateImpl
 import com.a10miaomiao.bilimiao.comm.delegate.theme.ThemeDelegate
@@ -72,18 +77,20 @@ import cn.a10miaomiao.bilimiao.compose.common.platform.DensitySettingLauncher
 import cn.a10miaomiao.bilimiao.compose.common.platform.FileStorage
 import cn.a10miaomiao.bilimiao.compose.common.platform.FileStorageAndroid
 import cn.a10miaomiao.bilimiao.compose.common.download.DownloadManager
-import cn.a10miaomiao.bilimiao.compose.common.download.DownloadManagerAndroid
+import cn.a10miaomiao.bilimiao.compose.pages.music.LocalMusicHost
+import com.a10miaomiao.bilimiao.music.AndroidMusic
+import com.a10miaomiao.bilimiao.music.rememberMusicHost
 import cn.a10miaomiao.bilimiao.compose.platform.AndroidPlatformContext as ComposePlatformContext
 import cn.a10miaomiao.bilimiao.cover.CoverActivity
 import com.a10miaomiao.bilimiao.activity.DensitySettingLauncherAndroid
 import com.a10miaomiao.bilimiao.config.config
 import com.a10miaomiao.bilimiao.service.PlaybackService
 import com.a10miaomiao.bilimiao.store.Store
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.materialkolor.hct.Hct
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
@@ -105,11 +112,12 @@ class MainActivity : ComponentActivity(), DIAware {
         bindSingleton<ProxyRepository> { ProxyRepositoryAndroid(this@MainActivity) }
         bindSingleton<AppInfo> { AppInfoAndroid(this@MainActivity) }
         bindSingleton<FileStorage> { FileStorageAndroid(this@MainActivity) }
-        bindSingleton<DownloadManager> { DownloadManagerAndroid(this@MainActivity) }
+        bindSingleton<DownloadManager> { music.downloads }
         bindSingleton<DensitySettingLauncher> { DensitySettingLauncherAndroid(this@MainActivity) }
     }
 
     private val store by lazy { Store(this, di) }
+    private val music by lazy { AndroidMusic.get(applicationContext) }
     private val themeDelegate by lazy { ThemeDelegate(this, di) }
     private val biliGeetestUtil: BiliGeetestUtil by lazy { BiliGeetestUtilImpl(this, lifecycle) }
 
@@ -213,8 +221,10 @@ class MainActivity : ComponentActivity(), DIAware {
             // 窗口能力统一走 compose 层 PlatformContext（与 UI 共用同一实例）
             setRequestedOrientation = { composePlatformContext.setRequestedOrientation(it) },
         ).also {
-            it.createPlayer()
+            // 仅恢复已有视频会话，纯听歌时不创建视频播放器。
+            if (it.isOpened()) it.createPlayer()
             it.onShowPlayerChanged = { show ->
+                if (show) music.leaveMusic()
                 startViewState.playerState.setShowPlayer(show)
                 findViewById<View>(android.R.id.content).rootWindowInsets?.let(::setWindowInsets)
             }
@@ -231,20 +241,7 @@ class MainActivity : ComponentActivity(), DIAware {
         BilimiaoStatService.setAuthorizedState(this, false)
         BilimiaoStatService.start(this)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    1
-                )
-            }
-        }
-
+        observeDownloadNotifications()
         store.onCreate(savedInstanceState)
         pendingDeepLink = intent.data
         // 全局返回兜底：页面级 BackHandler 之后执行（先注册优先级最低），
@@ -296,44 +293,56 @@ class MainActivity : ComponentActivity(), DIAware {
         updateSmallModePlayerMaxHeight()
 
         setContent {
-            val appState = store.appStore.stateFlow.collectAsState().value
-            // 与 PlayerDelegate 注入的是同一个 Activity 级实例，无需 remember
-            val platformContext = composePlatformContext
-            MainActivityComposeHost(
-                navigator = composeNavigator,
-                hostDi = composeHostDi,
-                startViewState = startViewState,
-                appState = appState,
-                pageConfigState = pageConfigState,
-                emitter = emitter,
-                messageDialogState = messageDialogState,
-                bottomSheetState = bottomSheetState,
-                platformContext = platformContext,
-                playerDelegate = basePlayerDelegate,
-                playerContent = {
-                    BiliVideoScaffold(
-                        delegate = basePlayerDelegate,
-                        modifier = Modifier.fillMaxSize(),
-                        onBack = { basePlayerDelegate.closePlayer() },
-                        onToggleFullscreen = { basePlayerDelegate.fullscreenController.toggleFullscreen() },
-                    )
-                },
-                onBackClick = ::onBackPressed,
-                onExitApp = { finish() },
-                initialDeepLink = pendingDeepLink,
-                onInitialDeepLinkConsumed = {
-                    pendingDeepLink = null
-                },
-                onReady = {
-                    pendingDeepLink?.let {
-                        if (composeNavigator.navigateByUri(it)) {
-                            pendingDeepLink = null
-                        }
-                    }
-                },
-            )
+            val host = rememberMusicHost(music, ::jumpNotificationSetting)
+            CompositionLocalProvider(LocalMusicHost provides host) {
+                MainContent()
+            }
         }
 
+        setupWindowInsets()
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun MainContent() {
+        val appState = store.appStore.stateFlow.collectAsState().value
+        // 与 PlayerDelegate 注入的是同一个 Activity 级实例，无需 remember
+        val platformContext = composePlatformContext
+        MainActivityComposeHost(
+            navigator = composeNavigator,
+            hostDi = composeHostDi,
+            startViewState = startViewState,
+            appState = appState,
+            pageConfigState = pageConfigState,
+            emitter = emitter,
+            messageDialogState = messageDialogState,
+            bottomSheetState = bottomSheetState,
+            platformContext = platformContext,
+            playerDelegate = basePlayerDelegate,
+            playerContent = {
+                BiliVideoScaffold(
+                    delegate = basePlayerDelegate,
+                    modifier = Modifier.fillMaxSize(),
+                    onBack = { basePlayerDelegate.closePlayer() },
+                    onToggleFullscreen = { basePlayerDelegate.fullscreenController.toggleFullscreen() },
+                )
+            },
+            onBackClick = ::onBackPressed,
+            onExitApp = { finish() },
+            initialDeepLink = pendingDeepLink,
+            onInitialDeepLinkConsumed = {
+                pendingDeepLink = null
+            },
+            onReady = {
+                pendingDeepLink?.let {
+                    if (composeNavigator.navigateByUri(it)) {
+                        pendingDeepLink = null
+                    }
+                }
+            },
+        )
+    }
+
+    private fun setupWindowInsets() {
         findViewById<View>(android.R.id.content).post {
             val contentView = findViewById<View>(android.R.id.content)
             contentView.rootWindowInsets?.let(::setWindowInsets)
@@ -402,6 +411,8 @@ class MainActivity : ComponentActivity(), DIAware {
 
     override fun onResume() {
         super.onResume()
+        music.downloads.ensureConnected()
+        music.migration?.refreshOriginal()
         basePlayerDelegate.onResume()
         startPlaybackService()
         BilimiaoStatService.onResume(this)
@@ -417,7 +428,7 @@ class MainActivity : ComponentActivity(), DIAware {
      */
     private fun startPlaybackService() {
         val instance = PlaybackService.instance
-        if (instance != null) {
+        if (instance != null && mediaControllerFuture != null) {
             instance.setPlayerDelegate(basePlayerDelegate)
             return
         }
@@ -429,7 +440,7 @@ class MainActivity : ComponentActivity(), DIAware {
         val sessionToken = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, sessionToken).buildAsync()
         future.addListener({
-            PlaybackService.instance?.setPlayerDelegate(basePlayerDelegate)
+            if (!isDestroyed) PlaybackService.instance?.setPlayerDelegate(basePlayerDelegate)
         }, MoreExecutors.directExecutor())
         mediaControllerFuture = future
     }
@@ -441,6 +452,7 @@ class MainActivity : ComponentActivity(), DIAware {
     }
 
     override fun onDestroy() {
+        PlaybackService.instance?.detachPlayerDelegate(basePlayerDelegate)
         mediaControllerFuture?.let { MediaController.releaseFuture(it) }
         mediaControllerFuture = null
         basePlayerDelegate.onDestroy()
@@ -455,6 +467,7 @@ class MainActivity : ComponentActivity(), DIAware {
 
     override fun onStop() {
         super.onStop()
+        music.saveProgress()
         basePlayerDelegate.onStop()
     }
 
@@ -489,28 +502,24 @@ class MainActivity : ComponentActivity(), DIAware {
         }
     }
 
-    private fun showNotificationPermissionTips() {
-        MaterialAlertDialogBuilder(this).apply {
-            setTitle("请求授权”通知权限“")
-            setMessage("从Android13开始，需要您授予通知权限，在您向该应用授予该权限之前，该应用都将无法发送通知。\n受影响的功能：通知栏播放器控制器、下载进度通知")
-            setCancelable(false)
-            setPositiveButton("去授权") { _, _ ->
-                jumpNotificationSetting()
-            }
-            setNegativeButton("拒绝", null)
-        }.show()
-    }
+    private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1) {
-            val i = permissions.indexOf(Manifest.permission.POST_NOTIFICATIONS)
-            if (i != -1 && grantResults[i] != PackageManager.PERMISSION_GRANTED) {
-                showNotificationPermissionTips()
+    /** 第一次实际下载时再询问通知权限，关闭弹窗后不追问，设置页保留主动入口。 */
+    private fun observeDownloadNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val permission = Manifest.permission.POST_NOTIFICATIONS
+                val result = ContextCompat.checkSelfPermission(this@MainActivity, permission)
+                if (result == PackageManager.PERMISSION_GRANTED) {
+                    return@repeatOnLifecycle
+                }
+                if (SettingPreferences.mapPreferences { it[DownloadNotificationPrompted] == true }) {
+                    return@repeatOnLifecycle
+                }
+                music.downloads.curDownload.first { it != null && it.status in 100..199 }
+                SettingPreferences.editPreferences { it[DownloadNotificationPrompted] = true }
+                requestNotifications.launch(permission)
             }
         }
     }

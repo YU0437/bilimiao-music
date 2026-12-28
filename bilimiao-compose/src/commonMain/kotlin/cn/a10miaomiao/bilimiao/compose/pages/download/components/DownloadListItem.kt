@@ -5,7 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ fun DownloadListItem(
     curDownload: CurrentDownloadInfo?,
     item: DownloadInfo,
     onClick: () -> Unit,
+    onMusicClick: (() -> Unit)? = null,
     onOpenOriginClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
 ) {
@@ -70,23 +72,23 @@ fun DownloadListItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(17.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(17.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = .66f),
     ) {
         Column {
             Row(
                 modifier = Modifier
-                    .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)
+                    .padding(start = 10.dp, top = 9.dp, bottom = 9.dp, end = 4.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 128.dp, height = 72.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(width = 96.dp, height = 60.dp)
+                        .clip(RoundedCornerShape(10.dp))
                 ) {
                     AsyncImage(
                         model = UrlUtil.autoHttps(item.cover) + "@672w_378h_1c_",
@@ -131,8 +133,8 @@ fun DownloadListItem(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(72.dp)
-                        .padding(start = 12.dp, end = 4.dp),
+                        .heightIn(min = 64.dp)
+                        .padding(start = 10.dp, end = 1.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
@@ -152,7 +154,7 @@ fun DownloadListItem(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
+                        if (!item.is_completed) Text(
                             text = statusText,
                             style = MaterialTheme.typography.labelSmall,
                             color = statusColor,
@@ -162,6 +164,14 @@ fun DownloadListItem(
                     }
                 }
 
+                if (onMusicClick != null) {
+                    IconButton(onClick = onMusicClick, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            Icons.Rounded.Headphones, "听歌与分组",
+                            modifier = Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
                 if (onOpenOriginClick != null || onDeleteClick != null) {
                     Box {
                         IconButton(
@@ -169,7 +179,7 @@ fun DownloadListItem(
                             modifier = Modifier.size(36.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.MoreVert,
+                                imageVector = Icons.Rounded.MoreHoriz,
                                 contentDescription = "更多操作",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

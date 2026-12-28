@@ -22,6 +22,7 @@ jobs:
 
   # Android 端：ubuntu 上用 Gradle 产出 full / foss 两个 APK
   android:
+    if: github.repository == '10miaomiao/bilimiao2'
     runs-on: ubuntu-latest
 
     steps:
@@ -73,6 +74,7 @@ jobs:
   # 并排除了 macOS 的 Skiko 运行时，因此只能在 Windows runner 上打 MSI。
   # windows-latest 镜像已自带 WiX Toolset 3.14.1 与 android-37 平台（KMP 模块依赖 AGP）。
   desktop:
+    if: github.repository == '10miaomiao/bilimiao2'
     runs-on: windows-latest
 
     steps:
@@ -140,6 +142,7 @@ jobs:
 
   # iOS 端：macos-15 上通过 xcodebuild 产出未签名的 IPA（供巨魔/AltStore/重签工具安装）
   ios:
+    if: github.repository == '10miaomiao/bilimiao2'
     runs-on: macos-15
 
     steps:

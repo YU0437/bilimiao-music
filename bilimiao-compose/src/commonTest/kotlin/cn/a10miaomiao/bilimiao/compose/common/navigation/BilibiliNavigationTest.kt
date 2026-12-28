@@ -48,6 +48,17 @@ class BilibiliNavigationTest {
     }
 
     @Test
+    fun resolveSearchAndVideoShareLinks() {
+        val search = BilibiliNavigation.resolveUri("bilimiao://search?keyword=摇滚/现场&from=home")
+        assertEquals("摇滚/现场", assertIs<SearchResultPage>(search).keyword)
+        val video = BilibiliNavigation.resolveUri("bilimiao://video/10086/?from=search#fragment")
+        assertEquals("10086", assertIs<VideoDetailPage>(video).id)
+        assertNull(BilibiliNavigation.resolveUri("bilibili://search?keyword=%20"))
+        assertNull(BilibiliNavigation.resolveUri("bilibili://video/"))
+        assertNull(BilibiliNavigation.resolveUri("bilimiao://video/12/34"))
+    }
+
+    @Test
     fun resolveVideoUrlStillWorks() {
         val page = BilibiliNavigation.resolveUri("bilibili://video/BV1xx411c7mu")
         assertIs<VideoDetailPage>(page)

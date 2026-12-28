@@ -9,7 +9,6 @@ import com.a10miaomiao.bilimiao.comm.store.MessageStore
 import com.a10miaomiao.bilimiao.comm.store.PlayListStore
 import com.a10miaomiao.bilimiao.comm.store.PlayerStore
 import cn.a10miaomiao.bilimiao.compose.store.RegionStore
-import com.a10miaomiao.bilimiao.comm.store.TimeSettingStore
 import com.a10miaomiao.bilimiao.comm.store.UserLibraryStore
 import com.a10miaomiao.bilimiao.comm.store.UserStateProvider
 import com.a10miaomiao.bilimiao.comm.store.UserStore
@@ -30,7 +29,6 @@ class Store (
         val userStore: UserStore by activity.diViewModel(di)
         val userLibraryStore: UserLibraryStore by activity.diViewModel(di)
         val messageStore: MessageStore by activity.diViewModel(di)
-        val timeSettingStore: TimeSettingStore by activity.diViewModel(di)
         val filterStore: FilterStore by activity.diViewModel(di)
         val regionStore: RegionStore by activity.diViewModel(di)
 
@@ -43,7 +41,6 @@ class Store (
                 bindSingleton<UserStateProvider> { userStore }
                 bindSingleton { userLibraryStore }
                 bindSingleton { messageStore }
-                bindSingleton { timeSettingStore }
                 bindSingleton { filterStore }
                 bindSingleton { regionStore }
         }
@@ -54,7 +51,6 @@ class Store (
                 userStore.init()
                 userLibraryStore.init()
                 messageStore.init()
-                timeSettingStore.init()
                 filterStore.init()
                 regionStore.init()
         }

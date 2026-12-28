@@ -1,8 +1,9 @@
 package com.a10miaomiao.bilimiao.comm.datastore
 
 object SettingConstants {
+    const val DEFAULT_THEME_COLOR = 0xFF7772C7L
 
-    const val HOME_ENTRY_VIEW_DEFAULT = 0 // 时光姬
+    const val HOME_ENTRY_VIEW_DEFAULT = 0 // 音乐库
     const val HOME_ENTRY_VIEW_RECOMMEND = 1 // 推荐
     const val HOME_ENTRY_VIEW_POPULAR = 2 // 热门
 

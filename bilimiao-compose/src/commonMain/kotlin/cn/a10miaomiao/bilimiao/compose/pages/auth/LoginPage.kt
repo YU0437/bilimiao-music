@@ -416,7 +416,9 @@ private fun LoginPageContent(
                 TextButton(onClick = viewModel::toSMSLogin) {
                     Text(text = "手机号登录")
                 }
-                Spacer(modifier = Modifier.width(20.dp))
+                TextButton(onClick = viewModel::toH5LoginPage) {
+                    Text(text = "网页登录")
+                }
                 TextButton(onClick = viewModel::toQrLogin) {
                     Text(text = "二维码登录")
                 }

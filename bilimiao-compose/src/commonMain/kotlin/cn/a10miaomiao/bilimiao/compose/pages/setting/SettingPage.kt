@@ -30,6 +30,7 @@ import cn.a10miaomiao.bilimiao.compose.common.platform.FileStorage
 import cn.a10miaomiao.bilimiao.compose.common.preference.rememberPreferenceFlow
 import cn.a10miaomiao.bilimiao.compose.components.preference.imageCachePreference
 import cn.a10miaomiao.bilimiao.compose.pages.filter.FilterSettingPage
+import cn.a10miaomiao.bilimiao.compose.pages.music.LocalMusicHost
 import cn.a10miaomiao.bilimiao.compose.platform.LocalPlatformContext
 import com.a10miaomiao.bilimiao.comm.datastore.SettingPreferences
 import com.a10miaomiao.bilimiao.comm.datastore.appDataStore
@@ -71,6 +72,7 @@ private class SettingPageViewModel(
     val moreSettingList = MutableStateFlow(listOf<MiaoSettingInfo>())
 
     val versionName: String = appInfo.versionName
+    val supportsUpstreamUpdates: Boolean = appInfo.supportsUpstreamUpdates
 
     val supportsDensitySetting: Boolean get() = densitySettingLauncher != null
 
@@ -137,6 +139,7 @@ private fun SettingPageContent(
     val windowInsets = localContentInsets()
     val platformContext = LocalPlatformContext.current
     val moreSettingList by viewModel.moreSettingList.collectAsState()
+    val notifications = LocalMusicHost.current?.openNotificationSettings
 
     val dataStore = remember {
         appDataStore
@@ -174,7 +177,7 @@ private fun SettingPageContent(
                     Text( "使用旧版分区")
                 },
                 summary = {
-                    Text("你知道雪为什么是白色的吗")
+                    Text("切换 B 站视频分区的分类方式")
                 }
             )
             switchPreference(
@@ -193,7 +196,7 @@ private fun SettingPageContent(
                     Text("切换主题")
                 },
                 summary = {
-                    Text("你知道雪为什么是白色的吗")
+                    Text("主题色、深色模式和应用栏")
                 },
                 onClick = viewModel::toThemePage,
             )
@@ -215,7 +218,7 @@ private fun SettingPageContent(
                     Text("首页设置")
                 },
                 summary = {
-                    Text("整个宇宙将为你闪烁")
+                    Text("启动页面、推荐与热门")
                 },
                 onClick = viewModel::toHomeSettingPage
             )
@@ -225,17 +228,25 @@ private fun SettingPageContent(
                     Text("播放设置")
                 },
                 summary = {
-                    Text("咖啡拿铁,咖啡摩卡,卡布奇诺!")
+                    Text("视频清晰度、手势和后台播放")
                 },
                 onClick = viewModel::toVideoSettingPage
             )
+            if (notifications != null) {
+                preference(
+                    key = "notification_settings",
+                    title = { Text("系统通知") },
+                    summary = { Text("管理下载进度和播放通知") },
+                    onClick = notifications,
+                )
+            }
             preference(
                 key = "danmaku",
                 title = {
                     Text("弹幕设置")
                 },
                 summary = {
-                    Text("相信的心就是你的魔法")
+                    Text("显示区域、字号、速度与过滤")
                 },
                 onClick = viewModel::toDanmakuSettingPage,
             )
@@ -245,20 +256,24 @@ private fun SettingPageContent(
                     Text("屏蔽管理")
                 },
                 summary = {
-                    Text("对时光机、首页推荐和热门生效")
+                    Text("对首页推荐和热门生效")
                 },
                 onClick = viewModel::toFilterSettingPage
             )
-            switchPreference(
-                key = SettingPreferences.IsAutoCheckVersion.name,
-                title = {
-                    Text("自动检测新版本")
-                },
-                summary = {
-                    Text("已经没有什么好害怕的了")
-                },
-                defaultValue = true,
-            )
+            if (viewModel.supportsUpstreamUpdates) {
+                switchPreference(
+                    key = SettingPreferences.IsAutoCheckVersion.name,
+                    title = { Text("自动检测新版本") },
+                    defaultValue = true,
+                )
+            } else {
+                preference(
+                    key = "music_release",
+                    title = { Text("音乐版更新") },
+                    summary = { Text("当前版本 ${viewModel.versionName}，登录 GitHub 查看最新版本") },
+                    onClick = { platformContext.openUrl(MUSIC_RELEASES_URL) },
+                )
+            }
             imageCachePreference(
                 key = "image_cache",
             )

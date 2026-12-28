@@ -19,8 +19,8 @@ internal fun SearchItemCard(
             val avItem = cardItem.value
             VideoItemBox(
                 modifier = Modifier.padding(
-                    horizontal = 10.dp,
-                    vertical = 5.dp
+                    horizontal = 16.dp,
+                    vertical = 8.dp
                 ),
                 title = avItem.title,
                 pic = avItem.cover,
@@ -36,8 +36,8 @@ internal fun SearchItemCard(
             val bangumiItem = cardItem.value
             BangumiItemBox(
                 modifier = Modifier.padding(
-                    horizontal = 10.dp,
-                    vertical = 5.dp
+                    horizontal = 16.dp,
+                    vertical = 8.dp
                 ),
                 title = bangumiItem.title,
                 cover = bangumiItem.cover,
@@ -51,8 +51,8 @@ internal fun SearchItemCard(
             val authorItem = cardItem.value
             AuthorItemBox(
                 modifier = Modifier.padding(
-                    horizontal = 10.dp,
-                    vertical = 5.dp
+                    horizontal = 16.dp,
+                    vertical = 8.dp
                 ),
                 name = authorItem.title,
                 face = authorItem.cover,

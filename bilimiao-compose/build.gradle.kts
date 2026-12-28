@@ -116,6 +116,12 @@ kotlin {
                 implementation(project(":bilimiao-download"))
             }
         }
+        val desktopTest by getting {
+            dependencies {
+                // 无窗口渲染共享界面，覆盖窄屏、横屏和深色模式。
+                implementation(compose.desktop.currentOs)
+            }
+        }
         findByName("iosMain")?.apply {
             dependencies {
                 implementation(libs.qrose)

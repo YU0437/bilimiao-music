@@ -21,6 +21,9 @@ import cn.a10miaomiao.bilimiao.compose.pages.dynamic.DynamicOpusPage
 import cn.a10miaomiao.bilimiao.compose.pages.dynamic.DynamicPage
 import cn.a10miaomiao.bilimiao.compose.pages.filter.FilterSettingPage
 import cn.a10miaomiao.bilimiao.compose.pages.home.HomePage
+import cn.a10miaomiao.bilimiao.compose.pages.music.MusicLibraryPage
+import cn.a10miaomiao.bilimiao.compose.pages.music.MusicMigrationPage
+import cn.a10miaomiao.bilimiao.compose.pages.music.MusicPlayerPage
 import cn.a10miaomiao.bilimiao.compose.pages.lyric.LyricPage
 import cn.a10miaomiao.bilimiao.compose.pages.message.MessagePage
 import cn.a10miaomiao.bilimiao.compose.pages.mine.HistoryPage
@@ -44,8 +47,6 @@ import cn.a10miaomiao.bilimiao.compose.pages.setting.VideoSettingPage
 import cn.a10miaomiao.bilimiao.compose.pages.setting.proxy.AddProxyServerPage
 import cn.a10miaomiao.bilimiao.compose.pages.setting.proxy.EditProxyServerPage
 import cn.a10miaomiao.bilimiao.compose.pages.setting.proxy.SelectProxyServerPage
-import cn.a10miaomiao.bilimiao.compose.pages.time.TimeRegionDetailPage
-import cn.a10miaomiao.bilimiao.compose.pages.time.TimeSettingPage
 import cn.a10miaomiao.bilimiao.compose.pages.user.SearchFollowPage
 import cn.a10miaomiao.bilimiao.compose.pages.user.UserBangumiPage
 import cn.a10miaomiao.bilimiao.compose.pages.user.UserFavouriteDetailPage
@@ -76,6 +77,9 @@ object BilimiaoPageRoute {
 
         // home
         scope.entry<HomePage> { it.Content() }
+        scope.entry<MusicLibraryPage> { it.Content() }
+        scope.entry<MusicMigrationPage> { it.Content() }
+        scope.entry<MusicPlayerPage> { it.Content() }
 
         // search
         scope.entry<SearchResultPage> { it.Content() }
@@ -135,10 +139,6 @@ object BilimiaoPageRoute {
         scope.entry<EditProxyServerPage> { it.Content() }
         scope.entry<SelectProxyServerPage> { it.Content() }
         scope.entry<AboutPage> { it.Content() }
-
-        // time
-        scope.entry<TimeSettingPage> { it.Content() }
-        scope.entry<TimeRegionDetailPage> { it.Content() }
 
         // mine
         scope.entry<MyBangumiPage> { it.Content() }

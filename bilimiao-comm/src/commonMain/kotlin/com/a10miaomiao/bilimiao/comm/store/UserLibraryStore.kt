@@ -17,10 +17,16 @@ import com.a10miaomiao.bilimiao.comm.network.BiliGRPCHttp
 import com.a10miaomiao.bilimiao.comm.network.MiaoHttp.Companion.json
 import com.a10miaomiao.bilimiao.comm.store.base.BaseStore
 import com.a10miaomiao.bilimiao.comm.utils.miaoLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
 import org.kodein.di.instance
@@ -61,19 +67,23 @@ class UserLibraryStore (override val di: DI) :
 //        val bangumi: BangumiInfo = BangumiInfo(),
     )
 
-    private val userStore: UserStateProvider by instance()
+    private val userStore: UserStore by instance()
+    private var accountObserver: Job? = null
 
     override val stateFlow = MutableStateFlow(State())
     override fun copyState() = state.copy()
 
     override fun init() {
-        val mid = userStore.info?.mid
-        viewModelScope.launch(Dispatchers.IO) {
-            loadHistoryData()
-            if (mid != null) {
-                loadWatchLaterData()
-                loadFavouriteData(mid)
-//                loadBangumiData()
+        if (accountObserver?.isActive == true) return
+        accountObserver = viewModelScope.launch(Dispatchers.IO) {
+            // 登录、换号和退出都要刷新侧栏，避免复用上一个账号的快捷入口。
+            userStore.stateFlow.map { it.info?.mid }.distinctUntilChanged().collectLatest { mid ->
+                stateFlow.value = State()
+                loadHistoryData()
+                if (mid != null) {
+                    loadWatchLaterData()
+                    loadFavouriteData(mid)
+                }
             }
         }
     }
@@ -87,6 +97,7 @@ class UserLibraryStore (override val di: DI) :
             val res = BiliGRPCHttp.request {
                 HistoryGRPC.cursorV2(req)
             }.awaitCall()
+            currentCoroutineContext().ensureActive()
             stateFlow.value = state.copy(
                 history = res.items
                     .filter { item -> item.business == "archive" }
@@ -100,6 +111,8 @@ class UserLibraryStore (override val di: DI) :
                     )}
             )
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -114,6 +127,7 @@ class UserLibraryStore (override val di: DI) :
                 )
                 .awaitCall()
                 .json<ResponseData<ToViewInfo>>()
+            currentCoroutineContext().ensureActive()
             if (res.isSuccess) {
                 val data = res.requireData()
                 stateFlow.value = state.copy(
@@ -128,6 +142,8 @@ class UserLibraryStore (override val di: DI) :
                         }
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -169,6 +185,7 @@ class UserLibraryStore (override val di: DI) :
 //                }
 //        }
         val defaultFav = defaultFavResult.getOrNull()
+        currentCoroutineContext().ensureActive()
         stateFlow.value = state.copy(
             favourite = FavouriteInfo(
                 defaultFavCount = defaultFav?.media_count ?: 0,

@@ -69,11 +69,11 @@ fun VideoItemBox(
         if (pic != null) {
             Box(
                 modifier = Modifier
-                    .size(width = 140.dp, height = 85.dp)
-                    .clip(RoundedCornerShape(5.dp)),
+                    .size(width = 132.dp, height = 82.dp)
+                    .clip(RoundedCornerShape(12.dp)),
             ) {
                 AsyncImage(
-                    model = UrlUtil.autoHttps(pic) + "@672w_378h_1c_",
+                    model = UrlUtil.autoHttps(pic) + "@480w_300h_1c_",
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -116,8 +116,8 @@ fun VideoItemBox(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .height(85.dp)
-                .padding(start = 5.dp)
+                .height(84.dp)
+                .padding(start = 11.dp)
                 .zIndex(-1f),
         ) {
             if (title != null) {

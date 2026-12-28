@@ -18,7 +18,7 @@ class AppStore(override val di: DI) :
     ViewModel(), BaseStore<AppStore.State> {
 
     data class ThemeSettingState (
-        val color: Int,
+        val color: Int = SettingConstants.DEFAULT_THEME_COLOR.toInt(),
         val type: Int = SettingConstants.THEME_TYPE_DEFAULT,
         val darkMode: Int = 0,
         val appBarType: Int = 0,
@@ -47,7 +47,7 @@ class AppStore(override val di: DI) :
             val themeColor = if (themeType == SettingConstants.THEME_TYPE_DYNAMIC_COLOR) {
                 getMaterialYouColor()
             } else {
-                (prefs[SettingPreferences.ThemeColor] ?: 0xFFFB7299).toInt()
+                (prefs[SettingPreferences.ThemeColor] ?: SettingConstants.DEFAULT_THEME_COLOR).toInt()
             }
             setState {
                 home = HomeSettingState(
@@ -67,7 +67,7 @@ class AppStore(override val di: DI) :
     }
 
     fun setDarkMode(mode: Int) {
-        setState { theme = (theme ?: ThemeSettingState(color = 0xFFFB7299.toInt())).copy(darkMode = mode) }
+        setState { theme = (theme ?: ThemeSettingState()).copy(darkMode = mode) }
         viewModelScope.launch {
             appDataStore.edit {
                 it[SettingPreferences.ThemeDarkMode] = mode
@@ -92,7 +92,7 @@ class AppStore(override val di: DI) :
     }
 
     fun setAppBarType(type: Int) {
-        setState { theme = (theme ?: ThemeSettingState(color = 0xFFFB7299.toInt())).copy(appBarType = type) }
+        setState { theme = (theme ?: ThemeSettingState()).copy(appBarType = type) }
         viewModelScope.launch {
             appDataStore.edit {
                 it[SettingPreferences.ThemeAppBarType] = type

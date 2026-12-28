@@ -43,8 +43,7 @@ abstract class BaseDownloadService(
 
         override fun onTaskComplete(info: CurrentDownloadInfo) {
             if (downloadManager?.downloadInfo?.status == CurrentDownloadInfo.STATUS_COMPLETED) {
-                notifier.showCompletedStatusNotify(info)
-                completeDownload()
+                completeDownload(info)
             }
         }
 
@@ -53,8 +52,11 @@ abstract class BaseDownloadService(
         }
     }
 
-    var downloadList = mutableListOf<BiliDownloadEntryAndPathInfo>()
-    var downloadListVersion = MutableStateFlow(0)
+    // UI 和音乐库在 IO 线程读取快照，避免增删任务时迭代可变列表。
+    private val entries = MutableStateFlow<List<BiliDownloadEntryAndPathInfo>>(emptyList())
+    val downloadList get() = entries.value
+    val downloadListVersion = MutableStateFlow(0)
+    private var lastCompletedTask = 0L
     var waitDownloadQueue = mutableListOf<BiliDownloadEntryAndPathInfo>()
     val curDownload = MutableStateFlow<CurrentDownloadInfo?>(null)
     private val curBiliDownloadEntryAndPathInfo: BiliDownloadEntryAndPathInfo?
@@ -107,14 +109,13 @@ abstract class BaseDownloadService(
                 "av_${entry.entry.avid ?: entry.pageDirPath}"
             }
         }
-        downloadList = grouped.values
+        entries.value = grouped.values
             .sortedByDescending { entries ->
                 entries.maxOfOrNull { maxOf(it.entry.time_update_stamp, it.entry.time_create_stamp) } ?: 0L
             }
             .flatMap { entries -> entries.sortedWith(downloadEntryComparator) }
-            .toMutableList()
         // 通知 UI 列表已更新
-        downloadListVersion.value++
+        downloadListVersion.update { it + 1 }
     }
 
     fun readDownloadDirectory(dir: File): List<BiliDownloadEntryAndPathInfo> {
@@ -163,15 +164,11 @@ abstract class BaseDownloadService(
             pageDirPath = entryDir.parent,
             entryDirPath = entryDir.absolutePath,
         )
-        val index = downloadList.indexOfFirst {
-            if (biliEntry.avid != null) {
-                biliEntry.avid == it.entry.avid
-            } else {
-                biliEntry.season_id == it.entry.season_id
-            }
+        entries.update { list ->
+            val index = list.indexOfFirst { it.pageDirPath == biliDownInfo.pageDirPath }
+            list.toMutableList().apply { add(index + 1, biliDownInfo) }
         }
-        downloadList.add(index + 1, biliDownInfo)
-        downloadListVersion.value++
+        downloadListVersion.update { it + 1 }
         if (curDownload.value == null) {
             startDownload(biliDownInfo)
         } else {
@@ -251,7 +248,7 @@ abstract class BaseDownloadService(
         }
         val entry = biliDownInfo.entry
         val entryDir = File(biliDownInfo.entryDirPath)
-        val videoDir = File(entryDir, entry.type_tag)
+        val videoDir = File(entryDir, entry.videoDirName)
         if (!videoDir.exists()) {
             videoDir.mkdir()
         }
@@ -395,7 +392,7 @@ abstract class BaseDownloadService(
                     entryAndPathInfo.entryDirPath,
                     entryAndPathInfo.entry,
                 )
-                downloadListVersion.value++
+                downloadListVersion.update { it + 1 }
                 downloadManager?.cancel()
             }
         }
@@ -412,15 +409,9 @@ abstract class BaseDownloadService(
         pageDirPath: String,
         entryDirPath: String,
     ) {
-        val index = downloadList.indexOfFirst {
-            it.pageDirPath == pageDirPath && it.entryDirPath == entryDirPath
-        }
-        if (index != -1) {
-            // 如果为当前下载任务则先停止任务
-            val entryAndPathInfo = downloadList[index]
-            if (curDownload.value?.id == entryAndPathInfo.entry.key) {
-                cancelDownload(currentTaskId)
-            }
+        val target = downloadList.find { it.pageDirPath == pageDirPath && it.entryDirPath == entryDirPath }
+        if (target != null && curDownload.value?.id == target.entry.key) {
+            cancelDownload(currentTaskId)
         }
         val downloadDir = File(pageDirPath)
         if (downloadDir.exists()) {
@@ -432,24 +423,42 @@ abstract class BaseDownloadService(
                 downloadDir.delete()
             }
         }
-        if (index != -1) {
-            // 从列表移除
-            downloadList.removeAt(index)
-            downloadListVersion.value++
+        if (target != null) {
+            entries.update { list -> list.filterNot { it.entryDirPath == entryDirPath } }
+            downloadListVersion.update { it + 1 }
         }
     }
 
     /**
      * 完成下载
      */
-    private fun completeDownload() {
-        val (_, entryDirPath, entry) = curBiliDownloadEntryAndPathInfo ?: return
-        entry.downloaded_bytes = entry.total_bytes
-        entry.total_bytes = entry.total_bytes
-        entry.is_completed = true
-        entry.total_time_milli = (curDownload.value?.length ?: 0L) * 1000
-        updateBiliDownloadEntryJson(entryDirPath, entry)
-        downloadListVersion.value++
+    @Synchronized
+    private fun completeDownload(info: CurrentDownloadInfo) {
+        // 音视频可能在两个线程同时回调完成。一个任务只提交一次，旧回调也不能推进新队列。
+        if (curDownload.value?.taskId != info.taskId || lastCompletedTask == info.taskId) return
+        val current = curBiliDownloadEntryAndPathInfo ?: return
+        val entry = current.entry
+        val media = curMediaFileInfo
+        // 接口实际返回的格式可能不同于请求。单文件分段以毫秒计，DASH 以秒计。
+        val durationMs = when (media) {
+            is BiliDownloadMediaFileInfo.Type1 -> media.segment_list.firstOrNull()?.duration
+            is BiliDownloadMediaFileInfo.Type2 -> media.duration * 1000
+            else -> null
+        }
+        val completed = entry.copy(
+            is_completed = true,
+            downloaded_bytes = entry.total_bytes,
+            total_time_milli = durationMs?.takeIf { it > 0 } ?: entry.total_time_milli,
+            media_type = if (media is BiliDownloadMediaFileInfo.Type1) 1 else 2,
+            has_dash_audio = media is BiliDownloadMediaFileInfo.Type2 && !media.audio.isNullOrEmpty(),
+        )
+        updateBiliDownloadEntryJson(current.entryDirPath, completed)
+        lastCompletedTask = info.taskId
+        entries.update { list ->
+            list.map { if (it.entryDirPath == current.entryDirPath) it.copy(entry = completed) else it }
+        }
+        notifier.showCompletedStatusNotify(info)
+        downloadListVersion.update { it + 1 }
         curDownload.value = null
         curMediaFile = null
         curMediaFileInfo = null
@@ -492,7 +501,7 @@ abstract class BaseDownloadService(
                     entryAndPathInfo.entryDirPath,
                     entryAndPathInfo.entry,
                 )
-                downloadListVersion.value++
+                downloadListVersion.update { it + 1 }
             }
         }
         curDownload.value = info.copy()
@@ -516,8 +525,7 @@ abstract class BaseDownloadService(
             }
             CurrentDownloadInfo.STATUS_COMPLETED, null -> {
                 // 完成下载
-                notifier.showCompletedStatusNotify(info)
-                completeDownload()
+                completeDownload(info)
             }
         }
     }
@@ -538,7 +546,7 @@ abstract class BaseDownloadService(
                 entryAndPathInfo.entryDirPath,
                 entryAndPathInfo.entry,
             )
-            downloadListVersion.value++
+            downloadListVersion.update { it + 1 }
         }
     }
 
